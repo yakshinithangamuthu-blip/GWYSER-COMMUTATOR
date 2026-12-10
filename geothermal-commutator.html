@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Geothermal Grid – Levels 1 to 5</title>
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        canvas {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+    <div class="max-w-5xl mx-auto p-3 sm:p-5 space-y-3">
+        <!-- Top Header & Level Selector -->
+        <header class="space-y-2.5 pb-3 border-b border-[var(--border)]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 id="levelTitle" class="text-lg sm:text-xl font-semibold tracking-tight">Level 1 – Beginner's
+                            Basin</h1>
+                        <span id="levelGoalBadge"
+                            class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">
+                            Goal: Understand the basic controls
+                        </span>
+                    </div>
+                    <p id="levelSubtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                        Explore a calm geothermal basin, flip commutator contacts, maintain flow, and avoid small steam
+                        vents.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btnSound" type="button"
+                        class="text-xs font-medium px-3 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer">
+                        Sound: Off
+                    </button>
+                    <button id="btnReset" type="button"
+                        class="text-xs font-medium px-3 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer">
+                        Reset (R)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 5-Level Selector Strip -->
+            <nav id="levelTabs" class="flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Levels">
+                <!-- Populated dynamically -->
+            </nav>
+        </header>
+
+        <!-- Dynamic HUD Row -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- Card 1: Network / Flow Progress -->
+            <div
+                class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span id="progressTitle" class="font-medium text-[var(--muted-foreground)]">Electrical Flow</span>
+                    <span id="flowBadge"
+                        class="font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">
+                        Circuit Open
+                    </span>
+                </div>
+                <div class="space-y-1.5">
+                    <div class="flex items-baseline justify-between">
+                        <span id="progressPct" class="text-xl font-semibold tabular-nums">0%</span>
+                        <span id="progressSub" class="text-xs text-[var(--muted-foreground)] tabular-nums">Flow streak:
+                            0.0s</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+                        <div id="progressBar"
+                            class="h-full rounded-full bg-[var(--primary)] transition-all duration-150"
+                            style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Commutator Units Status -->
+            <div
+                class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-medium text-[var(--muted-foreground)]">Commutator Units</span>
+                    <span id="commSummary" class="font-semibold tabular-nums">0 / 3 Live</span>
+                </div>
+                <div id="commPills" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Card 3: Pressure / Heat / Eruption Monitor -->
+            <div
+                class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span id="monitorTitle" class="font-medium text-[var(--muted-foreground)]">Basin Telemetry</span>
+                    <span id="monitorBadge" class="text-xs text-[var(--muted-foreground)] tabular-nums">Calm</span>
+                </div>
+                <div id="monitorContent" class="space-y-1.5 text-xs">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Playfield Card -->
+        <section class="relative bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+            <div class="relative w-full">
+                <canvas id="gameCanvas" class="block w-full h-[380px] sm:h-[490px]"></canvas>
+
+                <!-- Contextual Toast -->
+                <div id="toastBanner"
+                    class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--card)]/95 border border-[var(--border)] shadow-sm opacity-0 transition-opacity duration-200 whitespace-nowrap max-w-[92%] truncate">
+                    Welcome
+                </div>
+
+                <!-- Level Objectives Floating Chip (Top Left) -->
+                <div
+                    class="pointer-events-none absolute top-3 left-3 hidden md:block bg-[var(--card)]/90 backdrop-blur-sm border border-[var(--border)] rounded-lg px-2.5 py-2 max-w-[240px]">
+                    <ul id="objectiveList" class="space-y-1 text-xs text-[var(--muted-foreground)]">
+                        <!-- Populated dynamically -->
+                    </ul>
+                </div>
+
+                <!-- End-of-Level Modal (Victory or Overload) -->
+                <div id="endModal"
+                    class="hidden absolute inset-0 bg-[var(--background)]/80 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div
+                        class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 max-w-sm w-full space-y-4 shadow-lg text-center">
+                        <div id="modalIcon"
+                            class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-[var(--success)]/15 text-[var(--success)] font-bold text-lg mx-auto">
+                            ✓
+                        </div>
+                        <div>
+                            <h2 id="modalTitle" class="text-base font-semibold">Level Complete!</h2>
+                            <p id="modalDesc" class="text-xs text-[var(--muted-foreground)] mt-1"></p>
+                        </div>
+                        <div
+                            class="grid grid-cols-3 gap-2 text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+                            <div>
+                                <div class="text-[var(--muted-foreground)]">Time</div>
+                                <div id="statTime" class="font-semibold tabular-nums mt-0.5">0s</div>
+                            </div>
+                            <div>
+                                <div class="text-[var(--muted-foreground)]">Flips</div>
+                                <div id="statFlips" class="font-semibold tabular-nums mt-0.5">0</div>
+                            </div>
+                            <div>
+                                <div id="statHits" class="font-semibold text-[var(--muted-foreground)]">Steam Hits</div>
+                                <div id="statHitsVal" class="font-semibold tabular-nums mt-0.5">0</div>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="btnModalRetry" type="button"
+                                class="flex-1 text-xs font-medium px-3 py-2 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">
+                                Replay
+                            </button>
+                            <button id="btnModalNext" type="button"
+                                class="flex-1 text-xs font-medium px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+                                Next Level
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Control Bar -->
+            <div
+                class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border-t border-[var(--border)] bg-[var(--background)]/60 text-xs">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--muted-foreground)]">
+                    <span><strong class="text-[var(--foreground)] font-medium">Move:</strong> WASD / Arrows /
+                        Click</span>
+                    <span><strong class="text-[var(--foreground)] font-medium">Flip:</strong> E</span>
+                    <span><strong class="text-[var(--foreground)] font-medium">Jump:</strong> Space</span>
+                    <span id="hintLine" class="text-[var(--primary)] font-medium">Ready</span>
+                </div>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button id="btnJump" type="button"
+                        class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer">
+                        Jump (Space)
+                    </button>
+                    <button id="btnFlip" type="button" disabled
+                        class="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)] transition disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+                        Flip Contact (E)
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        (() => {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+
+            // DOM refs
+            const levelTitle = document.getElementById('levelTitle');
+            const levelGoalBadge = document.getElementById('levelGoalBadge');
+            const levelSubtitle = document.getElementById('levelSubtitle');
+            const levelTabs = document.getElementById('levelTabs');
+            const progressTitle = document.getElementById('progressTitle');
+            const flowBadge = document.getElementById('flowBadge');
+            const progressPct = document.getElementById('progressPct');
+            const progressSub = document.getElementById('progressSub');
+            const progressBar = document.getElementById('progressBar');
+            const commSummary = document.getElementById('commSummary');
+            const commPills = document.getElementById('commPills');
+            const monitorTitle = document.getElementById('monitorTitle');
+            const monitorBadge = document.getElementById('monitorBadge');
+            const monitorContent = document.getElementById('monitorContent');
+            const objectiveList = document.getElementById('objectiveList');
+            const hintLine = document.getElementById('hintLine');
+            const toastBanner = document.getElementById('toastBanner');
+            const btnFlip = document.getElementById('btnFlip');
+            const btnJump = document.getElementById('btnJump');
+            const btnReset = document.getElementById('btnReset');
+            const btnSound = document.getElementById('btnSound');
+            const endModal = document.getElementById('endModal');
+            const modalIcon = document.getElementById('modalIcon');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalDesc = document.getElementById('modalDesc');
+            const statTime = document.getElementById('statTime');
+            const statFlips = document.getElementById('statFlips');
+            const statHitsVal = document.getElementById('statHitsVal');
+            const btnModalRetry = document.getElementById('btnModalRetry');
+            const btnModalNext = document.getElementById('btnModalNext');
+
+            const WORLD_W = 1200;
+            const WORLD_H = 720;
+
+            // Theme helper
+            function getThemeColors() {
+                const cs = getComputedStyle(document.documentElement);
+                const isLight = document.documentElement.classList.contains('light');
+                const read = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+                return {
+                    isLight,
+                    bg: isLight ? '#eef3f0' : '#0e1619',
+                    grid: isLight ? '#e1ebe6' : '#152226',
+                    pool: isLight ? '#cbe5df' : '#123037',
+                    poolRim: isLight ? '#a2ccc3' : '#1e4b52',
+                    stone: isLight ? '#98a69e' : '#2a393d',
+                    lane: isLight ? '#dfe8e3' : '#162429',
+                    fg: read('--foreground', isLight ? '#14201c' : '#e7f0ed'),
+                    muted: read('--muted-foreground', isLight ? '#4f635c' : '#8da39d'),
+                    primary: read('--primary', '#14b8a6'),
+                    primaryFg: read('--primary-foreground', '#ffffff'),
+                    success: read('--success', '#22c55e'),
+                    warning: read('--warning', '#f59e0b'),
+                    error: read('--error', '#ef4444'),
+                    copper: isLight ? '#b4692e' : '#d68949',
+                    copperDim: isLight ? '#8a735e' : '#5e4d3f',
+                    card: read('--card', isLight ? '#ffffff' : '#162125'),
+                    border: read('--border', isLight ? '#ced9d3' : '#28383d')
+                };
+            }
+
+            let theme = getThemeColors();
+            window.addEventListener('themechange', () => {
+                theme = getThemeColors();
+            });
+
+            // Web Audio feedback
+            let audioCtx = null;
+            let soundEnabled = false;
+
+            function playTone(type) {
+                if (!soundEnabled) return;
+                try {
+                    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    if (type === 'flip') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(280, now);
+                        osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+                        gain.gain.setValueAtTime(0.11, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                        osc.start(now);
+                        osc.stop(now + 0.12);
+                    } else if (type === 'align') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(440, now);
+                        osc.frequency.exponentialRampToValueAtTime(680, now + 0.13);
+                        gain.gain.setValueAtTime(0.1, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                        osc.start(now);
+                        osc.stop(now + 0.17);
+                    } else if (type === 'jump') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(240, now);
+                        osc.frequency.exponentialRampToValueAtTime(460, now + 0.12);
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                    } else if (type === 'hit') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(160, now);
+                        osc.frequency.exponentialRampToValueAtTime(65, now + 0.22);
+                        gain.gain.setValueAtTime(0.09, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                        osc.start(now);
+                        osc.stop(now + 0.25);
+                    } else if (type === 'win') {
+                        [440, 554.37, 659.25, 880].forEach((f, i) => {
+                            const o = audioCtx.createOscillator();
+                            const g = audioCtx.createGain();
+                            o.type = 'sine';
+                            o.frequency.setValueAtTime(f, now + i * 0.08);
+                            g.gain.setValueAtTime(0.08, now + i * 0.08);
+                            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+                            o.connect(g);
+                            g.connect(audioCtx.destination);
+                            o.start(now + i * 0.08);
+                            o.stop(now + i * 0.08 + 0.32);
+                        });
+                    }
+                } catch (_) { }
+            }
+
+            btnSound.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                btnSound.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+                if (soundEnabled) playTone('flip');
+            });
+
+            // Level Definitions (Levels 1 - 5)
+            const LEVELS = [
+                {
+                    id: 1,
+                    short: 'L1 Basin',
+                    title: "Level 1 – Beginner's Basin",
+                    goal: 'Goal: Understand the basic controls',
+                    subtitle: 'Explore a calm geothermal basin, flip commutator contacts, maintain flow, and avoid small steam vents.',
+                    objectives: [
+                        'Explore the geothermal basin',
+                        'Flip commutator contacts (E)',
+                        'Maintain continuous electrical flow',
+                        'Avoid small steam vents'
+                    ],
+                    chargeRate: 7.5,
+                    roverSpeed: 250,
+                    hasOverload: false,
+                    hasJumpObstacles: false,
+                    spawn: { x: 185, y: 360 },
+                    sources: [{ x: 120, y: 360, label: 'Well' }],
+                    relays: [{ x: 1065, y: 360, label: 'Basin Relay' }],
+                    commutators: [
+                        { id: 'A', name: 'West Intake', x: 375, y: 255, driftDur: 24, rotorSpeed: 0, lane: 0 },
+                        { id: 'B', name: 'Center Bridge', x: 625, y: 465, driftDur: 26, rotorSpeed: 0, lane: 0 },
+                        { id: 'C', name: 'East Gate', x: 860, y: 265, driftDur: 28, rotorSpeed: 0, lane: 0 }
+                    ],
+                    links: [
+                        ['S0', 'A'], ['A', 'B'], ['B', 'C'], ['C', 'R0']
+                    ],
+                    vents: [
+                        { x: 325, y: 395, r: 38, cycle: 5.4, offset: 0.3, burst: false },
+                        { x: 525, y: 310, r: 40, cycle: 5.2, offset: 2.0, burst: false },
+                        { x: 745, y: 385, r: 40, cycle: 5.5, offset: 1.1, burst: false },
+                        { x: 965, y: 420, r: 38, cycle: 5.3, offset: 2.8, burst: false }
+                    ],
+                    barriers: [],
+                    pools: [
+                        { x: 245, y: 540, rx: 115, ry: 62, rot: -0.2 },
+                        { x: 520, y: 150, rx: 135, ry: 58, rot: 0.14 },
+                        { x: 880, y: 560, rx: 125, ry: 64, rot: -0.1 }
+                    ],
+                    rocks: [
+                        { x: 90, y: 140, r: 24 },
+                        { x: 470, y: 345, r: 20 },
+                        { x: 755, y: 215, r: 22 },
+                        { x: 1110, y: 590, r: 26 }
+                    ]
+                },
+                {
+                    id: 2,
+                    short: 'L2 Twin Vent',
+                    title: 'Level 2 – Twin Vent Challenge',
+                    goal: 'Goal: Keep both electrical systems running',
+                    subtitle: 'Control two commutator units across split lanes, monitor two pressure indicators, and dodge unexpected steam bursts.',
+                    objectives: [
+                        'Control two split-lane commutators',
+                        'Keep electricity flowing in both lanes',
+                        'Monitor both lane pressure gauges',
+                        'Avoid unexpected steam bursts'
+                    ],
+                    chargeRate: 7.5,
+                    roverSpeed: 265,
+                    hasOverload: true,
+                    hasJumpObstacles: false,
+                    spawn: { x: 200, y: 360 },
+                    sources: [
+                        { x: 130, y: 205, label: 'North Well' },
+                        { x: 130, y: 515, label: 'South Well' }
+                    ],
+                    relays: [
+                        { x: 1055, y: 205, label: 'North Grid' },
+                        { x: 1055, y: 515, label: 'South Grid' }
+                    ],
+                    commutators: [
+                        { id: 'N', name: 'North Unit', x: 580, y: 205, driftDur: 18, rotorSpeed: 0, lane: 0 },
+                        { id: 'S', name: 'South Unit', x: 580, y: 515, driftDur: 17, rotorSpeed: 0, lane: 1 }
+                    ],
+                    links: [
+                        ['S0', 'N'], ['N', 'R0'],
+                        ['S1', 'S'], ['S', 'R1']
+                    ],
+                    vents: [
+                        { x: 370, y: 210, r: 42, cycle: 4.3, offset: 0.6, burst: true },
+                        { x: 790, y: 210, r: 42, cycle: 4.6, offset: 2.3, burst: true },
+                        { x: 370, y: 510, r: 42, cycle: 4.5, offset: 1.8, burst: true },
+                        { x: 790, y: 510, r: 42, cycle: 4.1, offset: 3.2, burst: true },
+                        { x: 580, y: 360, r: 44, cycle: 3.9, offset: 1.1, burst: true }
+                    ],
+                    barriers: [],
+                    pools: [
+                        { x: 380, y: 360, rx: 100, ry: 48, rot: 0 },
+                        { x: 800, y: 360, rx: 100, ry: 48, rot: 0 }
+                    ],
+                    rocks: [
+                        { x: 245, y: 360, r: 22 },
+                        { x: 940, y: 360, r: 22 }
+                    ]
+                },
+                {
+                    id: 3,
+                    short: 'L3 Eruption',
+                    title: 'Level 3 – Eruption Valley',
+                    goal: 'Goal: Maintain current during eruption cycles',
+                    subtitle: 'Geysers erupt regularly. Flip contacts at the right time, jump (Space) across steam obstacles, and keep pressure out of red.',
+                    objectives: [
+                        'Time flips around regular geyser cycles',
+                        'Jump (Space) across steam obstacles',
+                        'Keep pressure gauge out of red',
+                        'Maintain current through eruptions'
+                    ],
+                    chargeRate: 7.0,
+                    roverSpeed: 275,
+                    hasOverload: true,
+                    hasJumpObstacles: true,
+                    eruptionCycle: 8.5,
+                    spawn: { x: 185, y: 360 },
+                    sources: [{ x: 120, y: 360, label: 'Valley Core' }],
+                    relays: [{ x: 1070, y: 360, label: 'Valley Relay' }],
+                    commutators: [
+                        { id: 'W', name: 'West Valve', x: 420, y: 240, driftDur: 16, rotorSpeed: 0, lane: 0 },
+                        { id: 'E', name: 'East Valve', x: 785, y: 470, driftDur: 16, rotorSpeed: 0, lane: 0 }
+                    ],
+                    links: [
+                        ['S0', 'W'], ['W', 'E'], ['E', 'R0']
+                    ],
+                    vents: [
+                        { x: 420, y: 470, r: 52, cycle: 8.5, offset: 0.0, geyser: true },
+                        { x: 785, y: 240, r: 52, cycle: 8.5, offset: 0.0, geyser: true },
+                        { x: 600, y: 360, r: 48, cycle: 8.5, offset: 4.25, geyser: true }
+                    ],
+                    // Temporary steam trench obstacles to jump over!
+                    barriers: [
+                        { x1: 310, y1: 110, x2: 310, y2: 610, cycle: 6.4, offset: 0.0, activeDur: 3.2 },
+                        { x1: 600, y1: 110, x2: 600, y2: 610, cycle: 6.4, offset: 3.2, activeDur: 3.2 },
+                        { x1: 910, y1: 110, x2: 910, y2: 610, cycle: 6.4, offset: 1.4, activeDur: 3.0 }
+                    ],
+                    pools: [
+                        { x: 230, y: 155, rx: 90, ry: 44, rot: 0.2 },
+                        { x: 965, y: 565, rx: 95, ry: 46, rot: -0.2 }
+                    ],
+                    rocks: [
+                        { x: 155, y: 540, r: 24 },
+                        { x: 1020, y: 165, r: 24 }
+                    ]
+                },
+                {
+                    id: 4,
+                    short: 'L4 Grid Crisis',
+                    title: 'Level 4 – Power Grid Crisis',
+                    goal: 'Goal: Keep all three systems operational',
+                    subtitle: 'Operate three connected units with different rotor speeds, balance multi-circuit electricity, and prevent overheating.',
+                    objectives: [
+                        'Operate three connected commutators',
+                        'Manage different rotor speeds',
+                        'Balance load across circuits',
+                        'Prevent overheating & overload'
+                    ],
+                    chargeRate: 7.2,
+                    roverSpeed: 290,
+                    hasOverload: true,
+                    hasJumpObstacles: true,
+                    hasRotors: true,
+                    spawn: { x: 600, y: 375 },
+                    sources: [{ x: 600, y: 375, label: 'Central Hub' }],
+                    relays: [
+                        { x: 220, y: 170, label: 'Circuit 1' },
+                        { x: 980, y: 170, label: 'Circuit 2' },
+                        { x: 600, y: 615, label: 'Circuit 3' }
+                    ],
+                    commutators: [
+                        { id: '1', name: 'Slow Rotor', x: 370, y: 245, driftDur: 20, rotorSpeed: 0.55, speedLabel: '1.0x', lane: 0 },
+                        { id: '2', name: 'Med Rotor', x: 830, y: 245, driftDur: 16, rotorSpeed: 0.85, speedLabel: '1.5x', lane: 1 },
+                        { id: '3', name: 'Fast Rotor', x: 600, y: 505, driftDur: 13, rotorSpeed: 1.18, speedLabel: '2.1x', lane: 2 }
+                    ],
+                    links: [
+                        ['S0', '1'], ['1', 'R0'],
+                        ['S0', '2'], ['2', 'R1'],
+                        ['S0', '3'], ['3', 'R2'],
+                        ['1', '2'], ['2', '3'], ['3', '1']
+                    ],
+                    vents: [
+                        { x: 475, y: 310, r: 42, cycle: 4.8, offset: 0.5, burst: true },
+                        { x: 725, y: 310, r: 42, cycle: 4.6, offset: 2.2, burst: true },
+                        { x: 465, y: 470, r: 42, cycle: 5.0, offset: 1.4, burst: true },
+                        { x: 735, y: 470, r: 42, cycle: 4.9, offset: 3.1, burst: true }
+                    ],
+                    barriers: [
+                        { x1: 600, y1: 120, x2: 600, y2: 295, cycle: 7.0, offset: 0.0, activeDur: 2.6 }
+                    ],
+                    pools: [
+                        { x: 200, y: 540, rx: 110, ry: 55, rot: -0.25 },
+                        { x: 1000, y: 540, rx: 110, ry: 55, rot: 0.25 }
+                    ],
+                    rocks: [
+                        { x: 185, y: 360, r: 24 },
+                        { x: 1015, y: 360, r: 24 }
+                    ]
+                },
+                {
+                    id: 5,
+                    short: 'L5 Ultimate',
+                    title: 'Level 5 – Ultimate Geyser Control',
+                    goal: 'Goal: Stabilize the entire geothermal power network',
+                    subtitle: 'Control four fast commutators amid unpredictable geyser eruptions and keep power steady below the critical pressure limit.',
+                    objectives: [
+                        'Control four commutator units',
+                        'Handle faster rotor speeds',
+                        'React to unpredictable eruptions',
+                        'Stay below critical pressure limit'
+                    ],
+                    chargeRate: 7.0,
+                    roverSpeed: 305,
+                    hasOverload: true,
+                    hasJumpObstacles: true,
+                    hasRotors: true,
+                    unpredictable: true,
+                    spawn: { x: 600, y: 360 },
+                    sources: [{ x: 600, y: 360, label: 'Master Core' }],
+                    relays: [
+                        { x: 190, y: 150, label: 'NW Node' },
+                        { x: 1010, y: 150, label: 'NE Node' },
+                        { x: 190, y: 570, label: 'SW Node' },
+                        { x: 1010, y: 570, label: 'SE Node' }
+                    ],
+                    commutators: [
+                        { id: 'NW', name: 'NW Unit', x: 380, y: 230, driftDur: 18, rotorSpeed: 0.95, speedLabel: '1.7x', lane: 0 },
+                        { id: 'NE', name: 'NE Unit', x: 820, y: 230, driftDur: 15.5, rotorSpeed: 1.15, speedLabel: '2.1x', lane: 1 },
+                        { id: 'SW', name: 'SW Unit', x: 380, y: 490, driftDur: 13.5, rotorSpeed: 1.3, speedLabel: '2.4x', lane: 2 },
+                        { id: 'SE', name: 'SE Unit', x: 820, y: 490, driftDur: 12, rotorSpeed: 1.48, speedLabel: '2.7x', lane: 3 }
+                    ],
+                    links: [
+                        ['S0', 'NW'], ['NW', 'R0'],
+                        ['S0', 'NE'], ['NE', 'R1'],
+                        ['S0', 'SW'], ['SW', 'R2'],
+                        ['S0', 'SE'], ['SE', 'R3'],
+                        ['NW', 'NE'], ['SW', 'SE']
+                    ],
+                    vents: [
+                        { x: 600, y: 205, r: 48, cycle: 5.2, offset: 0.4, geyser: true },
+                        { x: 600, y: 515, r: 48, cycle: 4.9, offset: 2.3, geyser: true },
+                        { x: 295, y: 360, r: 46, cycle: 4.5, offset: 1.3, geyser: true },
+                        { x: 905, y: 360, r: 46, cycle: 4.7, offset: 3.1, geyser: true },
+                        { x: 485, y: 360, r: 40, cycle: 4.2, offset: 0.8, burst: true },
+                        { x: 715, y: 360, r: 40, cycle: 4.3, offset: 2.6, burst: true }
+                    ],
+                    barriers: [
+                        { x1: 600, y1: 110, x2: 600, y2: 280, cycle: 5.8, offset: 0.0, activeDur: 2.5 },
+                        { x1: 600, y1: 440, x2: 600, y2: 610, cycle: 5.8, offset: 2.9, activeDur: 2.5 }
+                    ],
+                    pools: [
+                        { x: 145, y: 360, rx: 68, ry: 85, rot: 0 },
+                        { x: 1055, y: 360, rx: 68, ry: 85, rot: 0 }
+                    ],
+                    rocks: [
+                        { x: 485, y: 155, r: 20 },
+                        { x: 715, y: 565, r: 20 }
+                    ]
+                }
+            ];
+
+            let currentLevelIdx = 0;
+            const completedLevels = new Set();
+            let state;
+            let toastTimeout = null;
+
+            function showToast(msg, duration = 2400) {
+                toastBanner.textContent = msg;
+                toastBanner.style.opacity = '1';
+                if (toastTimeout) clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toastBanner.style.opacity = '0';
+                }, duration);
+            }
+
+            function renderLevelTabs() {
+                levelTabs.innerHTML = LEVELS.map((lvl, idx) => {
+                    const active = idx === currentLevelIdx;
+                    const done = completedLevels.has(lvl.id);
+                    return `
+            <button data-lvl="${idx}" type="button"
+              class="shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer flex items-center gap-1.5 ${active
+                            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                            : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]'
+                        }">
+              <span>${lvl.short}</span>
+              ${done ? '<span aria-label="Completed">✓</span>' : ''}
+            </button>
+          `;
+                }).join('');
+
+                levelTabs.querySelectorAll('button').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        loadLevel(Number(btn.dataset.lvl));
+                    });
+                });
+            }
+
+            function loadLevel(idx) {
+                currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, idx));
+                const cfg = LEVELS[currentLevelIdx];
+
+                levelTitle.textContent = cfg.title;
+                levelGoalBadge.textContent = cfg.goal;
+                levelSubtitle.textContent = cfg.subtitle;
+                renderLevelTabs();
+
+                state = {
+                    cfg,
+                    elapsed: 0,
+                    ended: false,
+                    won: false,
+                    flips: 0,
+                    steamHits: 0,
+                    movedDist: 0,
+                    hasJumped: false,
+                    charge: 0,
+                    flowStreak: 0,
+                    disruptTimer: 0,
+                    // Pressures (0..100): L2 uses [0, 1]; L3/L5 use [0]; L4 uses heat [0,1,2] + grid pressure
+                    pressures: [18, 18, 18, 18],
+                    heats: [15, 15, 15],
+                    unpredictableTimer: 3.5,
+                    dynamicVents: cfg.vents.map(v => ({ ...v, dynamicShift: 0 })),
+                    camera: { x: 0, y: 0 },
+                    rover: {
+                        x: cfg.spawn.x,
+                        y: cfg.spawn.y,
+                        vx: 0,
+                        vy: 0,
+                        radius: 15,
+                        angle: 0,
+                        invuln: 0,
+                        jumpTimer: 0, // > 0 while airborne
+                        jumpCooldown: 0,
+                        target: null
+                    },
+                    commutators: cfg.commutators.map((c, i) => ({
+                        ...c,
+                        aligned: false,
+                        energized: false,
+                        contactAngle: Math.PI / 2,
+                        targetAngle: Math.PI / 2,
+                        rotorAngle: i * 1.1,
+                        driftTimer: 0
+                    })),
+                    particles: []
+                };
+
+                // Initial HUD labels per level
+                if (cfg.id === 1) {
+                    progressTitle.textContent = 'Continuous Flow';
+                    monitorTitle.textContent = 'Basin Status';
+                } else if (cfg.id === 2) {
+                    progressTitle.textContent = 'Twin Grid Sync';
+                    monitorTitle.textContent = 'Twin Pressure Indicators';
+                } else if (cfg.id === 3) {
+                    progressTitle.textContent = 'Eruption Flow';
+                    monitorTitle.textContent = 'Valley Pressure Gauge';
+                } else if (cfg.id === 4) {
+                    progressTitle.textContent = 'Grid Balance';
+                    monitorTitle.textContent = 'Heat & Pressure Load';
+                } else {
+                    progressTitle.textContent = 'Network Stability';
+                    monitorTitle.textContent = 'Critical Pressure Limit';
+                }
+
+                endModal.classList.add('hidden');
+                recomputeCircuit();
+                updateHUD();
+                showToast(`${cfg.title}: Move near a commutator and press [E] to flip!`);
+            }
+
+            // Input handling
+            const keys = new Set();
+            window.addEventListener('keydown', (e) => {
+                const k = e.key.toLowerCase();
+                if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+                    e.preventDefault();
+                }
+                keys.add(k);
+                if (k === 'e') {
+                    tryFlipNearest();
+                } else if (k === ' ') {
+                    triggerJump();
+                } else if (k === 'r') {
+                    loadLevel(currentLevelIdx);
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                keys.delete(e.key.toLowerCase());
+            });
+
+            window.addEventListener('blur', () => {
+                keys.clear();
+            });
+
+            canvas.addEventListener('pointerdown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const worldPt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+                const clickedComm = state.commutators.find(c => Math.hypot(c.x - worldPt.x, c.y - worldPt.y) < 46);
+                if (clickedComm && Math.hypot(clickedComm.x - state.rover.x, clickedComm.y - state.rover.y) <= 95) {
+                    flipCommutator(clickedComm);
+                    return;
+                }
+                state.rover.target = {
+                    x: Math.max(40, Math.min(WORLD_W - 40, worldPt.x)),
+                    y: Math.max(40, Math.min(WORLD_H - 40, worldPt.y))
+                };
+            });
+
+            btnFlip.addEventListener('click', () => { tryFlipNearest(); btnFlip.blur(); });
+            btnJump.addEventListener('click', () => { triggerJump(); btnJump.blur(); });
+            btnReset.addEventListener('click', () => { loadLevel(currentLevelIdx); btnReset.blur(); });
+            btnModalRetry.addEventListener('click', () => loadLevel(currentLevelIdx));
+
+            function triggerJump() {
+                if (state.ended) return;
+                const r = state.rover;
+                if (r.jumpTimer <= 0 && r.jumpCooldown <= 0) {
+                    r.jumpTimer = 0.5;
+                    r.jumpCooldown = 0.65;
+                    state.hasJumped = true;
+                    playTone('jump');
+                }
+            }
+
+            function getNearestCommutator(maxDist = 92) {
+                let best = null;
+                let bestDist = maxDist;
+                for (const c of state.commutators) {
+                    const d = Math.hypot(c.x - state.rover.x, c.y - state.rover.y);
+                    if (d <= bestDist) {
+                        best = c;
+                        bestDist = d;
+                    }
+                }
+                return best;
+            }
+
+            function spawnSparks(x, y, color, count = 12) {
+                for (let i = 0; i < count; i++) {
+                    const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                    const spd = 65 + Math.random() * 95;
+                    state.particles.push({
+                        x, y,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd,
+                        life: 0.45 + Math.random() * 0.25,
+                        maxLife: 0.7,
+                        size: 2.5 + Math.random() * 2,
+                        color
+                    });
+                }
+            }
+
+            function flipCommutator(c) {
+                if (state.ended) return;
+                c.aligned = !c.aligned;
+                c.targetAngle = c.aligned ? 0 : Math.PI / 2;
+                c.driftTimer = 0;
+                state.flips++;
+
+                if (c.aligned) {
+                    // Level 3 timing bonus & pressure relief
+                    if (state.cfg.id === 3) {
+                        const cyc = (state.elapsed % state.cfg.eruptionCycle) / state.cfg.eruptionCycle;
+                        const safeWindow = cyc < 0.70;
+                        if (safeWindow) {
+                            state.pressures[0] = Math.max(5, state.pressures[0] - 18);
+                            state.charge = Math.min(100, state.charge + 5);
+                            showToast(`Timed flip on ${c.id}! Pressure relieved.`);
+                        } else {
+                            state.pressures[0] = Math.min(96, state.pressures[0] + 10);
+                            showToast(`Eruption surge during flip — wait for Calm/Tremor window!`);
+                        }
+                    } else {
+                        // Relieve pressure / heat on flip
+                        if (state.cfg.id === 2) {
+                            state.pressures[c.lane] = Math.max(10, state.pressures[c.lane] - 16);
+                        } else if (state.cfg.id === 4) {
+                            state.heats[c.lane] = Math.max(10, state.heats[c.lane] - 18);
+                            state.pressures[0] = Math.max(10, state.pressures[0] - 10);
+                        } else if (state.cfg.id === 5) {
+                            state.pressures[0] = Math.max(10, state.pressures[0] - 12);
+                        }
+                        showToast(`Commutator ${c.id} (${c.name}) aligned!`);
+                    }
+                    playTone('align');
+                    spawnSparks(c.x, c.y, theme.primary, 14);
+                } else {
+                    playTone('flip');
+                    spawnSparks(c.x, c.y, theme.warning, 8);
+                    showToast(`Commutator ${c.id} opened.`);
+                }
+                recomputeCircuit();
+            }
+
+            function tryFlipNearest() {
+                const nearest = getNearestCommutator(92);
+                if (nearest) flipCommutator(nearest);
+            }
+
+            function recomputeCircuit() {
+                const id = state.cfg.id;
+                if (id === 1 || id === 3) {
+                    let live = true;
+                    for (const c of state.commutators) {
+                        c.energized = live && c.aligned;
+                        live = c.energized;
+                    }
+                } else {
+                    // Parallel / hub-fed units (L2, L4, L5)
+                    for (const c of state.commutators) {
+                        c.energized = c.aligned;
+                    }
+                }
+            }
+
+            function getVentState(v, elapsed) {
+                const t = (elapsed + v.offset + v.dynamicShift) % v.cycle;
+                if (v.geyser) {
+                    // Regular / unpredictable geyser cycle: calm -> tremor -> erupt
+                    if (t < v.cycle * 0.56) return { phase: 'calm' };
+                    if (t < v.cycle * 0.74) return { phase: 'warn' };
+                    return { phase: 'active' };
+                }
+                if (v.burst) {
+                    // Shorter, sharper burst telegraph
+                    if (t < v.cycle * 0.62) return { phase: 'calm' };
+                    if (t < v.cycle * 0.78) return { phase: 'warn' };
+                    return { phase: 'active' };
+                }
+                if (t < v.cycle * 0.52) return { phase: 'calm' };
+                if (t < v.cycle * 0.74) return { phase: 'warn' };
+                return { phase: 'active' };
+            }
+
+            function getBarrierActive(b, elapsed) {
+                const t = (elapsed + b.offset) % b.cycle;
+                if (t < b.activeDur * 0.25) return 'warn';
+                if (t < b.activeDur) return 'active';
+                return 'calm';
+            }
+
+            function distToSegment(px, py, x1, y1, x2, y2) {
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const len2 = dx * dx + dy * dy;
+                let t = len2 ? ((px - x1) * dx + (py - y1) * dy) / len2 : 0;
+                t = Math.max(0, Math.min(1, t));
+                return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+            }
+
+            function getViewTransform() {
+                const w = canvas.clientWidth || 800;
+                const h = canvas.clientHeight || 480;
+                const scale = Math.max(0.55, Math.min(w / 920, h / 540, 1.05));
+                return { w, h, scale };
+            }
+
+            function screenToWorld(sx, sy) {
+                const { scale } = getViewTransform();
+                return {
+                    x: sx / scale + state.camera.x,
+                    y: sy / scale + state.camera.y
+                };
+            }
+
+            function finishLevel(won, reason) {
+                state.ended = true;
+                state.won = won;
+                statTime.textContent = `${Math.round(state.elapsed)}s`;
+                statFlips.textContent = `${state.flips}`;
+                statHitsVal.textContent = `${state.steamHits}`;
+
+                if (won) {
+                    completedLevels.add(state.cfg.id);
+                    renderLevelTabs();
+                    playTone('win');
+                    btnModalRetry.classList.remove('hidden');
+                    modalIcon.textContent = '✓';
+                    modalIcon.style.background = 'color-mix(in srgb, var(--success) 16%, transparent)';
+                    modalIcon.style.color = theme.success;
+                    modalTitle.textContent = `${state.cfg.title} Complete!`;
+                    modalDesc.textContent = state.cfg.id === 5
+                        ? 'You stabilized the entire geothermal power network across all 5 levels!'
+                        : reason;
+                    btnModalNext.textContent = state.cfg.id < 5 ? `Start Level ${state.cfg.id + 1}` : 'Play Level 1';
+                    btnModalNext.onclick = () => loadLevel(state.cfg.id < 5 ? currentLevelIdx + 1 : 0);
+                } else {
+                    playTone('hit');
+                    btnModalRetry.classList.add('hidden');
+                    modalIcon.textContent = '!';
+                    modalIcon.style.background = 'color-mix(in srgb, var(--error) 16%, transparent)';
+                    modalIcon.style.color = theme.error;
+                    modalTitle.textContent = 'Pressure / Thermal Overload';
+                    modalDesc.textContent = reason;
+                    btnModalNext.textContent = 'Retry Level';
+                    btnModalNext.onclick = () => loadLevel(currentLevelIdx);
+                }
+                endModal.classList.remove('hidden');
+            }
+
+            // Main simulation step
+            let lastTime = performance.now();
+
+            function update(dt) {
+                if (state.ended) return;
+                state.elapsed += dt;
+                const cfg = state.cfg;
+                const r = state.rover;
+
+                // Jump timers
+                if (r.jumpTimer > 0) r.jumpTimer = Math.max(0, r.jumpTimer - dt);
+                if (r.jumpCooldown > 0) r.jumpCooldown = Math.max(0, r.jumpCooldown - dt);
+                const airborne = r.jumpTimer > 0;
+
+                // Movement input
+                let ix = 0, iy = 0;
+                if (keys.has('w') || keys.has('arrowup')) iy -= 1;
+                if (keys.has('s') || keys.has('arrowdown')) iy += 1;
+                if (keys.has('a') || keys.has('arrowleft')) ix -= 1;
+                if (keys.has('d') || keys.has('arrowright')) ix += 1;
+
+                const spd = cfg.roverSpeed * (airborne ? 1.15 : 1.0);
+                if (ix !== 0 || iy !== 0) {
+                    r.target = null;
+                    const len = Math.hypot(ix, iy);
+                    r.vx = (ix / len) * spd;
+                    r.vy = (iy / len) * spd;
+                } else if (r.target) {
+                    const dx = r.target.x - r.x;
+                    const dy = r.target.y - r.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < 8) {
+                        r.target = null;
+                        r.vx *= 0.7;
+                        r.vy *= 0.7;
+                    } else {
+                        r.vx = (dx / d) * spd;
+                        r.vy = (dy / d) * spd;
+                    }
+                } else {
+                    r.vx *= Math.pow(0.001, dt);
+                    r.vy *= Math.pow(0.001, dt);
+                }
+
+                const prevX = r.x;
+                const prevY = r.y;
+                r.x = Math.max(36, Math.min(WORLD_W - 36, r.x + r.vx * dt));
+                r.y = Math.max(36, Math.min(WORLD_H - 36, r.y + r.vy * dt));
+                state.movedDist += Math.hypot(r.x - prevX, r.y - prevY);
+
+                // Rock collisions (skipped while jumping over)
+                if (!airborne) {
+                    for (const rock of cfg.rocks) {
+                        const dx = r.x - rock.x;
+                        const dy = r.y - rock.y;
+                        const d = Math.hypot(dx, dy);
+                        const minD = r.radius + rock.r;
+                        if (d < minD && d > 0.001) {
+                            const push = minD - d;
+                            r.x += (dx / d) * push;
+                            r.y += (dy / d) * push;
+                        }
+                    }
+                }
+
+                if (Math.hypot(r.vx, r.vy) > 15) r.angle = Math.atan2(r.vy, r.vx);
+                if (r.invuln > 0) r.invuln = Math.max(0, r.invuln - dt);
+                if (state.disruptTimer > 0) state.disruptTimer = Math.max(0, state.disruptTimer - dt);
+
+                // Unpredictable eruption timing shifts in Level 5
+                if (cfg.unpredictable) {
+                    state.unpredictableTimer -= dt;
+                    if (state.unpredictableTimer <= 0) {
+                        state.unpredictableTimer = 3.0 + Math.random() * 2.5;
+                        const v = state.dynamicVents[Math.floor(Math.random() * state.dynamicVents.length)];
+                        v.dynamicShift = (v.dynamicShift + 0.8 + Math.random() * 1.4) % v.cycle;
+                    }
+                }
+
+                // Commutator rotor rotation & drift
+                const allAligned = state.commutators.every(c => c.aligned);
+                for (const c of state.commutators) {
+                    let diff = c.targetAngle - c.contactAngle;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    c.contactAngle += diff * Math.min(1, dt * 14);
+
+                    if (c.rotorSpeed > 0) {
+                        c.rotorAngle += c.rotorSpeed * dt * (c.aligned ? 1.0 : 0.4);
+                    }
+
+                    // Drift out of phase when energized (faster on higher levels / faster rotors)
+                    const shouldDrift = cfg.id === 1 ? allAligned && c.aligned : c.aligned;
+                    if (shouldDrift) {
+                        c.driftTimer += dt;
+                        if (c.driftTimer >= c.driftDur) {
+                            c.aligned = false;
+                            c.targetAngle = Math.PI / 2;
+                            c.driftTimer = 0;
+                            playTone('flip');
+                            showToast(`Commutator ${c.id} shifted out of phase — flip [E]!`);
+                        }
+                    } else {
+                        c.driftTimer = 0;
+                    }
+                }
+
+                recomputeCircuit();
+
+                // Steam vents & steam barrier obstacles (jumping avoids them!)
+                if (!airborne && r.invuln <= 0) {
+                    for (const v of state.dynamicVents) {
+                        const vs = getVentState(v, state.elapsed);
+                        if (vs.phase === 'active') {
+                            const dist = Math.hypot(r.x - v.x, r.y - v.y);
+                            if (dist < v.radius) {
+                                r.invuln = 1.25;
+                                state.steamHits++;
+                                state.disruptTimer = 1.4;
+                                state.flowStreak = 0;
+                                const nx = dist > 0.1 ? (r.x - v.x) / dist : 1;
+                                const ny = dist > 0.1 ? (r.y - v.y) / dist : 0;
+                                r.x = Math.max(36, Math.min(WORLD_W - 36, r.x + nx * 38));
+                                r.y = Math.max(36, Math.min(WORLD_H - 36, r.y + ny * 38));
+                                r.target = null;
+                                playTone('hit');
+                                spawnSparks(r.x, r.y, theme.warning, 10);
+                                showToast('Steam burst hit! Jump [Space] to clear vents.');
+                                break;
+                            }
+                        }
+                    }
+
+                    for (const b of cfg.barriers) {
+                        if (getBarrierActive(b, state.elapsed) === 'active') {
+                            const d = distToSegment(r.x, r.y, b.x1, b.y1, b.x2, b.y2);
+                            if (d < 22) {
+                                r.invuln = 1.1;
+                                state.steamHits++;
+                                state.disruptTimer = 1.3;
+                                state.flowStreak = 0;
+                                r.x += r.x < b.x1 ? -34 : 34;
+                                r.target = null;
+                                playTone('hit');
+                                spawnSparks(r.x, r.y, theme.warning, 10);
+                                showToast('Press [Space] to jump over steam obstacles!');
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Spawn ambient steam particles
+                for (const v of state.dynamicVents) {
+                    const vs = getVentState(v, state.elapsed);
+                    if (vs.phase === 'active' && Math.random() < dt * 18) {
+                        state.particles.push({
+                            x: v.x + (Math.random() - 0.5) * 18,
+                            y: v.y + (Math.random() - 0.5) * 14,
+                            vx: (Math.random() - 0.5) * 24,
+                            vy: -38 - Math.random() * 34,
+                            life: 0.6,
+                            maxLife: 0.6,
+                            size: 5 + Math.random() * 5,
+                            color: theme.isLight ? 'rgba(110, 145, 140, 0.42)' : 'rgba(220, 245, 245, 0.36)'
+                        });
+                    }
+                }
+
+                // Level-specific pressure, heat & charging mechanics
+                const alignedCount = state.commutators.filter(c => c.aligned).length;
+                const allLive = state.commutators.every(c => c.energized) && state.disruptTimer <= 0;
+
+                if (cfg.id === 1) {
+                    if (allLive) {
+                        state.flowStreak += dt;
+                        state.charge = Math.min(100, state.charge + dt * cfg.chargeRate);
+                    } else {
+                        state.flowStreak = 0;
+                        state.charge = Math.max(0, state.charge - dt * 0.5);
+                    }
+                } else if (cfg.id === 2) {
+                    // Two independent lane pressures
+                    for (let lane = 0; lane < 2; lane++) {
+                        const c = state.commutators[lane];
+                        if (c.energized) {
+                            state.pressures[lane] = Math.max(8, state.pressures[lane] - dt * 5.2);
+                        } else {
+                            state.pressures[lane] = Math.min(100, state.pressures[lane] + dt * 5.8);
+                        }
+                        if (state.pressures[lane] >= 100) {
+                            finishLevel(false, `Lane ${c.id} pressure exceeded safe limit!`);
+                            return;
+                        }
+                    }
+                    if (allLive) {
+                        state.flowStreak += dt;
+                        state.charge = Math.min(100, state.charge + dt * cfg.chargeRate);
+                    } else {
+                        state.flowStreak = 0;
+                        if (alignedCount === 1) state.charge = Math.min(100, state.charge + dt * 1.2);
+                    }
+                } else if (cfg.id === 3) {
+                    const cyc = (state.elapsed % cfg.eruptionCycle) / cfg.eruptionCycle;
+                    const erupting = cyc >= 0.70;
+                    if (allLive && !erupting) {
+                        state.pressures[0] = Math.max(8, state.pressures[0] - dt * 4.5);
+                    } else {
+                        const rise = (erupting ? 4.8 : 0) + (allLive ? 0 : 4.2);
+                        state.pressures[0] = Math.min(100, state.pressures[0] + dt * rise);
+                    }
+                    if (state.pressures[0] >= 100) {
+                        finishLevel(false, 'Valley pressure gauge reached red!');
+                        return;
+                    }
+                    if (allLive) {
+                        state.flowStreak += dt;
+                        state.charge = Math.min(100, state.charge + dt * cfg.chargeRate);
+                    } else {
+                        state.flowStreak = 0;
+                    }
+                } else if (cfg.id === 4) {
+                    // 3 circuits: unbalanced load causes heat on active circuits & pressure on stalled ones
+                    const unbalanced = alignedCount > 0 && alignedCount < 3;
+                    for (let i = 0; i < 3; i++) {
+                        const c = state.commutators[i];
+                        if (c.energized && !unbalanced) {
+                            state.heats[i] = Math.max(10, state.heats[i] - dt * 6.5);
+                        } else if (c.energized && unbalanced) {
+                            // Carrying imbalanced load heats up faster on fast rotors
+                            state.heats[i] = Math.min(100, state.heats[i] + dt * (3.6 + c.rotorSpeed * 1.6));
+                        } else {
+                            // Stalled circuit cools slowly while building grid pressure
+                            state.heats[i] = Math.max(12, state.heats[i] - dt * 1.8);
+                        }
+                        if (state.heats[i] >= 100) {
+                            finishLevel(false, `Circuit ${c.id} overheated from unbalanced load!`);
+                            return;
+                        }
+                    }
+                    if (allLive) {
+                        state.pressures[0] = Math.max(10, state.pressures[0] - dt * 6.0);
+                        state.flowStreak += dt;
+                        state.charge = Math.min(100, state.charge + dt * cfg.chargeRate);
+                    } else {
+                        state.flowStreak = 0;
+                        state.pressures[0] = Math.min(100, state.pressures[0] + dt * (3 - alignedCount) * 2.6);
+                        if (state.pressures[0] >= 100) {
+                            finishLevel(false, 'Power Grid pressure overload!');
+                            return;
+                        }
+                    }
+                } else if (cfg.id === 5) {
+                    // 4 units + critical pressure limit
+                    const stalled = 4 - alignedCount;
+                    if (stalled === 0 && state.disruptTimer <= 0) {
+                        state.pressures[0] = Math.max(8, state.pressures[0] - dt * 6.8);
+                        state.flowStreak += dt;
+                        state.charge = Math.min(100, state.charge + dt * cfg.chargeRate);
+                    } else {
+                        state.flowStreak = 0;
+                        state.pressures[0] = Math.min(100, state.pressures[0] + dt * (stalled * 2.2 + 0.8));
+                        if (alignedCount >= 3) {
+                            state.charge = Math.min(100, state.charge + dt * 2.2);
+                        }
+                        if (state.pressures[0] >= 100) {
+                            finishLevel(false, 'Master Core exceeded the critical pressure limit!');
+                            return;
+                        }
+                    }
+                }
+
+                if (state.charge >= 100) {
+                    finishLevel(true, `You mastered ${cfg.title} and kept the geothermal network flowing.`);
+                    return;
+                }
+
+                // Particles
+                for (let i = state.particles.length - 1; i >= 0; i--) {
+                    const p = state.particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) state.particles.splice(i, 1);
+                }
+
+                // Camera
+                const { w, h, scale } = getViewTransform();
+                const viewW = w / scale;
+                const viewH = h / scale;
+                const tx = Math.max(0, Math.min(Math.max(0, WORLD_W - viewW), r.x - viewW / 2));
+                const ty = Math.max(0, Math.min(Math.max(0, WORLD_H - viewH), r.y - viewH / 2));
+                state.camera.x += (tx - state.camera.x) * Math.min(1, dt * 8);
+                state.camera.y += (ty - state.camera.y) * Math.min(1, dt * 8);
+
+                updateHUD();
+            }
+
+            function renderBar(label, val, warnAt = 75) {
+                const pct = Math.round(val);
+                const col = pct >= warnAt ? theme.error : pct >= 55 ? theme.warning : theme.primary;
+                return `
+          <div class="space-y-0.5">
+            <div class="flex justify-between">
+              <span class="text-[var(--muted-foreground)]">${label}</span>
+              <span class="font-semibold tabular-nums" style="color:${pct >= warnAt ? theme.error : 'inherit'}">${pct}%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-100" style="width:${pct}%; background:${col}"></div>
+            </div>
+          </div>
+        `;
+            }
+
+            function updateHUD() {
+                const cfg = state.cfg;
+                const alignedCount = state.commutators.filter(c => c.aligned).length;
+                const totalComm = state.commutators.length;
+                const allLive = state.commutators.every(c => c.energized) && state.disruptTimer <= 0;
+
+                progressPct.textContent = `${Math.floor(state.charge)}%`;
+                progressBar.style.width = `${state.charge}%`;
+                progressSub.textContent = `Flow streak: ${state.flowStreak.toFixed(1)}s`;
+                commSummary.textContent = `${alignedCount} / ${totalComm} Live`;
+
+                if (state.disruptTimer > 0) {
+                    flowBadge.textContent = 'Steam Disrupt';
+                    flowBadge.style.color = theme.warning;
+                } else if (allLive) {
+                    flowBadge.textContent = 'Continuous';
+                    flowBadge.style.color = theme.success;
+                } else {
+                    flowBadge.textContent = alignedCount > 0 ? 'Partial' : 'Open';
+                    flowBadge.style.color = theme.muted;
+                }
+
+                // Commutator Pills
+                commPills.className = `grid gap-1.5 ${totalComm === 2 ? 'grid-cols-2' : totalComm === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`;
+                commPills.innerHTML = state.commutators.map(c => {
+                    const left = c.driftDur - c.driftTimer;
+                    const warn = c.aligned && left <= 4.5 && (cfg.id !== 1 || allLive);
+                    const col = warn ? 'var(--warning)' : c.energized ? 'var(--success)' : 'var(--border)';
+                    const txt = warn ? `${Math.ceil(left)}s` : c.energized ? (c.speedLabel || 'Live') : 'Open';
+                    return `
+            <div class="px-2 py-1 rounded-lg border text-xs flex items-center justify-between gap-1" style="border-color:${col}; background:var(--background)">
+              <span class="font-semibold">${c.id}</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">${txt}</span>
+            </div>
+          `;
+                }).join('');
+
+                // Monitor Card
+                if (cfg.id === 1) {
+                    monitorBadge.textContent = `Vent hits: ${state.steamHits}`;
+                    monitorContent.innerHTML = `
+            <div class="text-[var(--muted-foreground)]">Calm basin conditions. Practice moving, flipping <strong class="text-[var(--foreground)]">[E]</strong>, and jumping <strong class="text-[var(--foreground)]">[Space]</strong>.</div>
+          `;
+                } else if (cfg.id === 2) {
+                    const maxP = Math.max(state.pressures[0], state.pressures[1]);
+                    monitorBadge.textContent = maxP >= 75 ? 'High Pressure!' : 'Dual Lanes';
+                    monitorBadge.style.color = maxP >= 75 ? theme.error : theme.muted;
+                    monitorContent.innerHTML = renderBar('North Pressure', state.pressures[0]) + renderBar('South Pressure', state.pressures[1]);
+                } else if (cfg.id === 3) {
+                    const cyc = (state.elapsed % cfg.eruptionCycle) / cfg.eruptionCycle;
+                    const phaseTxt = cyc < 0.55 ? 'Safe Window' : cyc < 0.70 ? 'Tremor (Flip Soon)' : 'ERUPTING!';
+                    monitorBadge.textContent = phaseTxt;
+                    monitorBadge.style.color = cyc >= 0.70 ? theme.error : cyc >= 0.55 ? theme.warning : theme.success;
+                    monitorContent.innerHTML =
+                        renderBar('Valley Pressure (Keep < 100%)', state.pressures[0], 80) +
+                        renderBar('Eruption Cycle', cyc * 100, 70);
+                } else if (cfg.id === 4) {
+                    const maxH = Math.max(...state.heats);
+                    monitorBadge.textContent = maxH >= 75 || state.pressures[0] >= 75 ? 'Overload Risk!' : '3-Circuit Grid';
+                    monitorBadge.style.color = maxH >= 75 ? theme.error : theme.muted;
+                    monitorContent.innerHTML =
+                        `<div class="grid grid-cols-3 gap-1.5">
+              ${[0, 1, 2].map(i => `<div class="text-center p-1 rounded bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">H${i + 1}</div><div class="font-semibold tabular-nums" style="color:${state.heats[i] >= 75 ? theme.error : 'inherit'}">${Math.round(state.heats[i])}%</div></div>`).join('')}
+            </div>` +
+                        renderBar('Grid Pressure', state.pressures[0], 78);
+                } else {
+                    const p = state.pressures[0];
+                    monitorBadge.textContent = p >= 80 ? 'CRITICAL!' : 'Unpredictable';
+                    monitorBadge.style.color = p >= 80 ? theme.error : theme.warning;
+                    monitorContent.innerHTML = renderBar('Critical Pressure Limit', p, 80);
+                }
+
+                // Objectives floating checklist with live per-objective progress
+                const objDone = [
+                    state.movedDist > 160 || alignedCount > 0,
+                    state.flips > 0,
+                    cfg.id === 3 ? state.hasJumped : allLive,
+                    state.charge >= 40
+                ];
+                objectiveList.innerHTML = cfg.objectives.map((o, idx) => {
+                    const done = objDone[idx];
+                    return `
+            <li class="flex items-center gap-1.5 ${done ? 'text-[var(--foreground)] font-medium' : ''}">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${done ? theme.success : theme.border}"></span>
+              <span>${o}</span>
+            </li>
+          `;
+                }).join('');
+
+                // Action buttons
+                const nearest = getNearestCommutator(92);
+                if (nearest) {
+                    btnFlip.disabled = false;
+                    btnFlip.textContent = `Flip ${nearest.id} (E)`;
+                    btnFlip.style.background = theme.primary;
+                    btnFlip.style.color = theme.primaryFg;
+                    btnFlip.style.borderColor = theme.primary;
+                    hintLine.textContent = nearest.aligned
+                        ? `Near ${nearest.name} (${nearest.id}) — live.`
+                        : `Near ${nearest.name} (${nearest.id}) — press [E] to align!`;
+                } else {
+                    btnFlip.disabled = true;
+                    btnFlip.textContent = 'Flip Contact (E)';
+                    btnFlip.style.background = '';
+                    btnFlip.style.color = '';
+                    btnFlip.style.borderColor = '';
+                    const nextOpen = state.commutators.find(c => !c.aligned);
+                    hintLine.textContent = nextOpen
+                        ? `Head toward Unit ${nextOpen.id} (${nextOpen.name}).`
+                        : 'All units live — maintain steady power!';
+                }
+            }
+
+            // Drawing helpers
+            function getNodePos(ref) {
+                if (ref.startsWith('S')) return state.cfg.sources[Number(ref.slice(1))];
+                if (ref.startsWith('R')) return state.cfg.relays[Number(ref.slice(1))];
+                return state.commutators.find(c => c.id === ref);
+            }
+
+            function isLinkEnergized(aRef, bRef) {
+                const aComm = state.commutators.find(c => c.id === aRef);
+                const bComm = state.commutators.find(c => c.id === bRef);
+                if (aRef.startsWith('S') && bComm) return true;
+                if (aComm && bRef.startsWith('R')) return aComm.energized;
+                if (aComm && bComm) return aComm.energized && (state.cfg.id >= 4 ? bComm.energized : true);
+                return false;
+            }
+
+            function drawConduit(x1, y1, x2, y2, live) {
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = live ? theme.copper : theme.copperDim;
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+
+                ctx.strokeStyle = live ? theme.primary : theme.bg;
+                ctx.lineWidth = live ? 4 : 3;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+
+                if (live) {
+                    const dist = Math.hypot(x2 - x1, y2 - y1);
+                    const spacing = 48;
+                    const offset = (state.elapsed * 140) % spacing;
+                    ctx.fillStyle = '#ffffff';
+                    for (let d = offset; d < dist; d += spacing) {
+                        const t = d / dist;
+                        ctx.beginPath();
+                        ctx.arc(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                ctx.restore();
+            }
+
+            function drawCommutator(c) {
+                const dist = Math.hypot(c.x - state.rover.x, c.y - state.rover.y);
+                const inRange = dist <= 92;
+                const allAligned = state.commutators.every(x => x.aligned);
+                const left = c.driftDur - c.driftTimer;
+                const driftingSoon = c.aligned && (state.cfg.id !== 1 || allAligned) && left <= 4.5;
+
+                ctx.save();
+                ctx.translate(c.x, c.y);
+
+                if (inRange) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+                    ctx.strokeStyle = c.aligned ? theme.success : theme.primary;
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                if (driftingSoon) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 38, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left / 4.5));
+                    ctx.strokeStyle = theme.warning;
+                    ctx.lineWidth = 3.5;
+                    ctx.stroke();
+                }
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 30, 0, Math.PI * 2);
+                ctx.fillStyle = theme.card;
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = c.energized ? theme.primary : theme.border;
+                ctx.stroke();
+
+                // Stator brushes
+                ctx.fillStyle = theme.copper;
+                ctx.fillRect(-35, -5, 8, 10);
+                ctx.fillRect(27, -5, 8, 10);
+
+                // Contact ring
+                ctx.save();
+                ctx.rotate(c.contactAngle);
+                ctx.strokeStyle = c.aligned ? theme.primary : theme.warning;
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.arc(0, 0, 18, -0.45 * Math.PI, 0.45 * Math.PI);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, 0, 18, 0.55 * Math.PI, 1.45 * Math.PI);
+                ctx.stroke();
+                ctx.fillStyle = c.energized ? theme.success : theme.fg;
+                ctx.fillRect(-15, -3, 30, 6);
+                ctx.restore();
+
+                // Spinning rotor indicator in Levels 4 & 5
+                if (state.cfg.hasRotors) {
+                    ctx.save();
+                    ctx.rotate(c.rotorAngle);
+                    ctx.fillStyle = theme.copper;
+                    ctx.beginPath();
+                    ctx.arc(14, 0, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                ctx.font = '600 12px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = theme.fg;
+                ctx.fillText(`${c.id} · ${c.name}`, 0, -42);
+
+                if (!c.aligned) {
+                    ctx.fillStyle = theme.warning;
+                    ctx.fillText(inRange ? 'PRESS [E] TO FLIP' : 'OPEN', 0, 48);
+                } else if (driftingSoon) {
+                    ctx.fillStyle = theme.warning;
+                    ctx.fillText(`SHIFT ${Math.ceil(left)}s`, 0, 48);
+                }
+                ctx.restore();
+            }
+
+            function drawBarrier(b) {
+                const status = getBarrierActive(b, state.elapsed);
+                ctx.save();
+                ctx.lineCap = 'round';
+                if (status === 'calm') {
+                    ctx.strokeStyle = theme.border;
+                    ctx.lineWidth = 4;
+                    ctx.setLineDash([8, 8]);
+                    ctx.beginPath();
+                    ctx.moveTo(b.x1, b.y1);
+                    ctx.lineTo(b.x2, b.y2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                } else if (status === 'warn') {
+                    ctx.strokeStyle = theme.warning;
+                    ctx.lineWidth = 6;
+                    ctx.setLineDash([10, 6]);
+                    ctx.beginPath();
+                    ctx.moveTo(b.x1, b.y1);
+                    ctx.lineTo(b.x2, b.y2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                } else {
+                    ctx.strokeStyle = theme.warning;
+                    ctx.lineWidth = 18;
+                    ctx.globalAlpha = 0.35;
+                    ctx.beginPath();
+                    ctx.moveTo(b.x1, b.y1);
+                    ctx.lineTo(b.x2, b.y2);
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 5;
+                    ctx.setLineDash([12, 10]);
+                    ctx.lineDashOffset = -state.elapsed * 90;
+                    ctx.beginPath();
+                    ctx.moveTo(b.x1, b.y1);
+                    ctx.lineTo(b.x2, b.y2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                ctx.restore();
+            }
+
+            function drawVent(v) {
+                const vs = getVentState(v, state.elapsed);
+                ctx.save();
+                ctx.translate(v.x, v.y);
+
+                if (vs.phase === 'warn') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, v.r, 0, Math.PI * 2);
+                    ctx.strokeStyle = theme.warning;
+                    ctx.lineWidth = 2.5;
+                    ctx.setLineDash([5, 5]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                } else if (vs.phase === 'active') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, v.r, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+                    ctx.fill();
+                    ctx.strokeStyle = theme.warning;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
+
+                ctx.beginPath();
+                ctx.ellipse(0, 0, v.geyser ? 20 : 15, v.geyser ? 13 : 10, 0.15, 0, Math.PI * 2);
+                ctx.fillStyle = theme.stone;
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(0, 0, v.geyser ? 11 : 8, v.geyser ? 7 : 5, 0.15, 0, Math.PI * 2);
+                ctx.fillStyle = vs.phase === 'active' ? theme.warning : vs.phase === 'warn' ? '#d97706' : '#1e293b';
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawRover() {
+                const r = state.rover;
+                const jumpHeight = r.jumpTimer > 0 ? Math.sin((r.jumpTimer / 0.5) * Math.PI) * 20 : 0;
+
+                ctx.save();
+                ctx.translate(r.x, r.y);
+
+                // Ground shadow scales with jump height
+                ctx.beginPath();
+                ctx.ellipse(0, 6, 17 - jumpHeight * 0.25, 11 - jumpHeight * 0.2, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0,0,0,0.22)';
+                ctx.fill();
+
+                ctx.translate(0, -jumpHeight);
+                if (r.invuln > 0 && Math.floor(r.invuln * 12) % 2 === 0) ctx.globalAlpha = 0.5;
+                ctx.rotate(r.angle);
+
+                const s = 1 + jumpHeight * 0.012;
+                ctx.scale(s, s);
+                ctx.beginPath();
+                ctx.roundRect(-14, -12, 28, 24, 7);
+                ctx.fillStyle = theme.primary;
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = theme.fg;
+                ctx.stroke();
+
+                ctx.fillStyle = theme.copper;
+                ctx.fillRect(12, -6, 6, 3);
+                ctx.fillRect(12, 3, 6, 3);
+
+                ctx.beginPath();
+                ctx.arc(-2, 0, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function draw() {
+                const dpr = window.devicePixelRatio || 1;
+                const cssW = canvas.clientWidth || 800;
+                const cssH = canvas.clientHeight || 480;
+                if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+                    canvas.width = Math.round(cssW * dpr);
+                    canvas.height = Math.round(cssH * dpr);
+                }
+
+                ctx.save();
+                ctx.scale(dpr, dpr);
+                ctx.fillStyle = theme.bg;
+                ctx.fillRect(0, 0, cssW, cssH);
+
+                const { scale } = getViewTransform();
+                ctx.save();
+                ctx.scale(scale, scale);
+                ctx.translate(-state.camera.x, -state.camera.y);
+
+                // Grid
+                ctx.strokeStyle = theme.grid;
+                ctx.lineWidth = 1.5;
+                for (let x = 0; x <= WORLD_W; x += 80) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke();
+                }
+                for (let y = 0; y <= WORLD_H; y += 80) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
+                }
+
+                // Split-lane visual backdrop on Level 2
+                if (state.cfg.id === 2) {
+                    ctx.fillStyle = theme.lane;
+                    ctx.beginPath();
+                    ctx.roundRect(80, 125, 1040, 165, 24);
+                    ctx.roundRect(80, 435, 1040, 165, 24);
+                    ctx.fill();
+                }
+
+                // Pools
+                for (const p of state.cfg.pools) {
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot);
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = theme.pool;
+                    ctx.fill();
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = theme.poolRim;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Conduits
+                for (const [aRef, bRef] of state.cfg.links) {
+                    const a = getNodePos(aRef);
+                    const b = getNodePos(bRef);
+                    if (a && b) drawConduit(a.x, a.y, b.x, b.y, isLinkEnergized(aRef, bRef));
+                }
+
+                // Steam barriers (Levels 3-5)
+                for (const b of state.cfg.barriers) drawBarrier(b);
+
+                // Rocks
+                for (const rock of state.cfg.rocks) {
+                    ctx.beginPath();
+                    ctx.arc(rock.x, rock.y, rock.r, 0, Math.PI * 2);
+                    ctx.fillStyle = theme.stone;
+                    ctx.fill();
+                }
+
+                // Sources
+                for (const s of state.cfg.sources) {
+                    ctx.save();
+                    ctx.translate(s.x, s.y);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+                    ctx.fillStyle = theme.card;
+                    ctx.fill();
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = theme.primary;
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 13 + Math.sin(state.elapsed * 3) * 2, 0, Math.PI * 2);
+                    ctx.fillStyle = theme.primary;
+                    ctx.fill();
+                    ctx.font = '600 12px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = theme.fg;
+                    ctx.fillText(s.label, 0, -42);
+                    ctx.restore();
+                }
+
+                // Relays
+                for (const rel of state.cfg.relays) {
+                    ctx.save();
+                    ctx.translate(rel.x, rel.y);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+                    ctx.fillStyle = theme.card;
+                    ctx.fill();
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = state.commutators.every(c => c.energized) ? theme.success : theme.border;
+                    ctx.stroke();
+                    if (state.charge > 0) {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 42, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * state.charge) / 100);
+                        ctx.strokeStyle = theme.success;
+                        ctx.lineWidth = 4;
+                        ctx.stroke();
+                    }
+                    ctx.font = '600 12px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = theme.fg;
+                    ctx.fillText(rel.label, 0, -44);
+                    ctx.fillStyle = theme.muted;
+                    ctx.fillText(`${Math.floor(state.charge)}%`, 0, 4);
+                    ctx.restore();
+                }
+
+                // Vents & Commutators
+                for (const v of state.dynamicVents) drawVent(v);
+                for (const c of state.commutators) drawCommutator(c);
+
+                if (state.rover.target) {
+                    ctx.beginPath();
+                    ctx.arc(state.rover.target.x, state.rover.target.y, 7, 0, Math.PI * 2);
+                    ctx.strokeStyle = theme.primary;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                drawRover();
+
+                for (const p of state.particles) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                ctx.restore();
+
+                // Off-screen pointer toward next unaligned commutator
+                const targetComm = state.commutators.find(c => !c.aligned);
+                if (targetComm) {
+                    const sx = (targetComm.x - state.camera.x) * scale;
+                    const sy = (targetComm.y - state.camera.y) * scale;
+                    if (sx < 18 || sx > cssW - 18 || sy < 18 || sy > cssH - 18) {
+                        const ang = Math.atan2(sy - cssH / 2, sx - cssW / 2);
+                        const ix = Math.max(24, Math.min(cssW - 24, sx));
+                        const iy = Math.max(24, Math.min(cssH - 24, sy));
+                        ctx.save();
+                        ctx.translate(ix, iy);
+                        ctx.rotate(ang);
+                        ctx.fillStyle = theme.warning;
+                        ctx.beginPath();
+                        ctx.moveTo(10, 0);
+                        ctx.lineTo(-6, -6);
+                        ctx.lineTo(-6, 6);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            function loop(now) {
+                const dt = Math.min(0.05, (now - lastTime) / 1000);
+                lastTime = now;
+                update(dt);
+                draw();
+                requestAnimationFrame(loop);
+            }
+
+            loadLevel(0);
+            requestAnimationFrame(loop);
+        })();
+    </script>
+</body>
+
+</html>
