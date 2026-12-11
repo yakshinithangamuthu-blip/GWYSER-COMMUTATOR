@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Factory Sprint</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #101820;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { color: #ffbd35; }
+.game {
+  max-width: 900px;
+  margin: 20px auto;
+  padding: 15px;
+}
+.hud {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: #ffcf65;
+  font-weight: bold;
+}
+canvas {
+  width: 100%;
+  background: #273746;
+  border: 4px solid #ffbd35;
+  border-radius: 10px;
+}
+button {
+  background: #ffbd35;
+  border: none;
+  padding: 12px 22px;
+  margin: 10px;
+  border-radius: 7px;
+  font-weight: bold;
+  cursor: pointer;
+}
+#message {
+  color: #7dff9b;
+  font-size: 20px;
+  font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<div class="game">
+<h1>🏭 FACTORY SPRINT</h1>
+
+<div class="hud">
+<span id="level">Level: 1 / 5</span>
+<span id="score">Score: 0</span>
+<span id="coins">Coins: 0</span>
+<span id="timer">Time: 0</span>
+</div>
+
+<canvas id="gameCanvas" width="850" height="430"></canvas>
+
+<p>Use ← → or A / D to move. Press SPACE or ↑ to jump!</p>
+<p id="message">Reach the green finish line!</p>
+
+<button onclick="restartGame()">Restart Game</button>
+<button onclick="nextLevel()">Next Level</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let level = 1;
+let score = 0;
+let time = 0;
+let gameOver = false;
+let won = false;
+let frame = 0;
+let player = {};
+let obstacles = [];
+
+const ground = 365;
+
+const levelData = [
+  {speed: 2, count: 3},
+  {speed: 2.5, count: 4},
+  {speed: 3, count: 5},
+  {speed: 3.5, count: 6},
+  {speed: 4, count: 7}
+];
+
+function setupLevel() {
+  player = {
+    x: 65, y: ground - 42,
+    w: 32, h: 42,
+    vy: 0, jumping: false
+  };
+
+  obstacles = [];
+  const data = levelData[level - 1];
+
+  for (let i = 0; i < data.count; i++){
+  const startX = 230 + i * (500 / (data.count - 1));
+
+  obstacles.push({
+    x: startX,
+    minX: startX - 25,
+    maxX: startX + 25,
+    direction: i % 2 === 0 ? 1 : -1,
+    moveSpeed: data.speed,
+    y: ground - 35,
+    w: 35,
+    h: 35,
+    type: i % 3,
+    offset: i * 1.5
+  });
+} 
+
+  gameOver = false;
+  won = false;
+  frame = 0;
+  time = 0;
+  document.getElementById("message").textContent =
+    "Reach the green finish line!";
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById("level").textContent =
+    "Level: " + level + " / 5";
+  document.getElementById("score").textContent =
+    "Score: " + score;
+  document.getElementById("timer").textContent =
+    "Time: " + time;
+}
+
+function jump() {
+  if (!player.jumping && !gameOver && !won) {
+    player.vy = -12;
+    player.jumping = true;
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (["ArrowUp", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+    e.preventDefault();
+  }
+  if (e.key === "ArrowUp" || e.key === " ") jump();
+});
+
+function drawFactory() {
+  ctx.fillStyle = "#273746";
+  ctx.fillRect(0, 0, 850, 430);
+
+  // Factory lights
+  for (let i = 0; i < 850; i += 170) {
+    ctx.fillStyle = "#f5c542";
+    ctx.fillRect(i + 50, 35, 55, 8);
+  }
+
+  // Factory background
+  ctx.fillStyle = "#46545f";
+  ctx.fillRect(0, 290, 850, 75);
+
+  // Conveyor belt
+  ctx.fillStyle = "#202830";
+  ctx.fillRect(0, ground, 850, 65);
+
+  for (let i = 0; i < 850; i += 35) {
+    ctx.fillStyle = "#7f8c8d";
+    ctx.fillRect((i + frame * 2) % 850, ground + 15, 22, 8);
+  }
+
+  // Finish line
+  ctx.fillStyle = "#28d66b";
+  ctx.fillRect(810, 265, 12, 100);
+  ctx.fillStyle = "white";
+  ctx.font = "14px Arial";
+  ctx.fillText("FINISH", 775, 250);
+}
+
+function drawPlayer() {
+  ctx.fillStyle = "#ffbd35";
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+
+  ctx.fillStyle = "#222";
+  ctx.fillRect(player.x + 19, player.y + 9, 6, 6);
+
+  ctx.fillStyle = "#e67e22";
+  ctx.fillRect(player.x + 4, player.y + 30, 9, 12);
+  ctx.fillRect(player.x + 20, player.y + 30, 9, 12);
+}
+
+function drawObstacles() {
+  obstacles.forEach((o, i) => {
+    let y = o.y;
+
+    if (o.type === 0) {
+      // Mechanical press
+      y = o.y - Math.abs(Math.sin(frame * 0.06 + o.offset)) * 55;
+      ctx.fillStyle = "#e74c3c";
+      ctx.fillRect(o.x, y, o.w, 45);
+    } else if (o.type === 1) {
+      // Moving blocker
+      y = o.y - 30 + Math.sin(frame * 0.05 + o.offset) * 25;
+      ctx.fillStyle = "#3498db";
+      ctx.fillRect(o.x, y, o.w, 35);
+    } else {
+      // Robotic arm
+      y = o.y - Math.abs(Math.sin(frame * 0.07 + o.offset)) * 35;
+      ctx.fillStyle = "#f1c40f";
+      ctx.fillRect(o.x, y, o.w + 15, 15);
+      ctx.fillStyle = "#e67e22";
+      ctx.fillRect(o.x + 20, y + 10, 12, 30);
+    }
+  });
+}
+
+function collision(a, b) {
+  return a.x < b.x + b.w &&
+         a.x + a.w > b.x &&
+         a.y < b.y + b.h &&
+         a.y + a.h > b.y;
+}
+
+function update() {
+  if (gameOver || won) return;
+
+  frame++;
+  // Move factory obstacles horizontally
+obstacles.forEach(o => {
+  o.x += o.moveSpeed * o.direction;
+
+  if (o.x >= o.maxX || o.x <= o.minX) {
+    o.direction *= -1;
+  }
+});
+
+  // Player movement
+  if (keys.left) player.x -= 4;
+  if (keys.right) player.x += 4;
+
+  player.x = Math.max(0, Math.min(800, player.x));
+
+  player.y += player.vy;
+  player.vy += 0.55;
+
+  if (player.y + player.h >= ground) {
+    player.y = ground - player.h;
+    player.vy = 0;
+    player.jumping = false;
+  }
+
+  // Check collisions
+  obstacles.forEach(o => {
+    let y = o.y;
+
+    if (o.type === 0)
+      y = o.y - Math.abs(Math.sin(frame * 0.06 + o.offset)) * 55;
+    else if (o.type === 1)
+      y = o.y - 30 + Math.sin(frame * 0.05 + o.offset) * 25;
+    else
+      y = o.y - Math.abs(Math.sin(frame * 0.07 + o.offset)) * 35;
+
+    let box = {
+      x: o.x,
+      y: y,
+      w: o.type === 2 ? 47 : o.w,
+      h: o.type === 2 ? 40 : o.type === 0 ? 45 : 35
+    };
+
+    if (collision(player, box)) {
+      gameOver = true;
+      document.getElementById("message").textContent =
+        "💥 Game Over! Press Restart.";
+    }
+  });
+
+  if (player.x >= 790) {
+    won = true;
+    score += 100;
+    document.getElementById("message").textContent =
+      level === 5
+      ? "🏆 YOU ARE THE FACTORY SPRINT CHAMPION!"
+      : "🎉 Level Completed! Click Next Level.";
+  }
+
+  if (frame % 60 === 0) {
+    time++;
+  }
+
+  if (frame % 10 === 0) score++;
+  updateHUD();
+}
+
+let keys = {left: false, right: false};
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a")
+    keys.left = true;
+  if (e.key === "ArrowRight" || e.key.toLowerCase() === "d")
+    keys.right = true;
+});
+
+document.addEventListener("keyup", e => {
+  if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a")
+    keys.left = false;
+  if (e.key === "ArrowRight" || e.key.toLowerCase() === "d")
+    keys.right = false;
+});
+
+function gameLoop() {
+  drawFactory();
+  drawObstacles();
+  drawPlayer();
+  update();
+  requestAnimationFrame(gameLoop);
+}
+
+function restartGame() {
+  score = 0;
+  setupLevel();
+}
+
+function nextLevel() {
+  if (won && level < 5) {
+    level++;
+    setupLevel();
+  }
+}
+
+setupLevel();
+gameLoop();
+</script>
+
+</body>
+</html>
